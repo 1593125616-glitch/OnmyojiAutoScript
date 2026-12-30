@@ -186,6 +186,15 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
             self.switch_soul_in_dokan('member')  # 切换馆员御魂
             self.device.click_record_clear()
             return
+        if self.appear(self.O_DOKAN_GATHERING):  # 顶部显示“XX:XX后开战”：还没开战，等倒计时，别点挑战
+            if not getattr(self, '_dokan_wait_logged', False):
+                logger.info('道馆尚未开战（倒计时），等待中...')
+                self._dokan_wait_logged = True
+            self.switch_priority()  # 等待期间先把优先攻击选好
+            self.switch_soul_in_dokan('member')  # 等待期间先换好御魂，开战后直接打
+            self.device.click_record_clear()
+            return
+        self._dokan_wait_logged = False
         if self.appear(self.I_DOKAN_BOSS_WAITING) or self.appear(self.I_RYOU_DOKAN_MASTER_BATTLE):  # 馆主战标识
             self.dokan_owner_battle = True
         if not self.appear(self.I_DOKAN_BOSS_WAITING) and self.appear(self.I_RYOU_DOKAN_START_CHALLENGE):  # 可挑战

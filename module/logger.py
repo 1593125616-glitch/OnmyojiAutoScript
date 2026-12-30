@@ -91,6 +91,11 @@ logging.raiseExceptions = True  # Set True if wanna see encode errors on console
 # Logger init
 logger_debug = False
 logger = logging.getLogger('oas')
+try:
+    from module.oas_log_zh import install as _install_oas_log_zh
+    _install_oas_log_zh(logger)
+except Exception:
+    pass
 logger.setLevel(logging.DEBUG if logger_debug else logging.INFO)
 file_formatter = logging.Formatter(
     fmt='%(asctime)s.%(msecs)03d | %(filename)20s:%(lineno)04d | %(levelname)8s | %(message)s', datefmt='%Y-%m-%d %H:%M:%S')

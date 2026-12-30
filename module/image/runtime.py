@@ -19,6 +19,15 @@ from module.base.utils import is_approx_rectangle
 from module.logger import logger
 
 
+# ---------------------------------------------------------------------------
+# 全局模板匹配容差补丁（手机端 2026-12-30）
+# 手机截图相对 OAS PC 模板整体约有 (+2,-1)px 偏移。很多 RuleImage 的 roi_back
+# 与模板尺寸完全相同（零余量），偏移后 cv2 匹配分从约 0.9 掉到 0.5~0.7 导致漏检。
+# 这里仅在“零余量”时把搜索区四周各扩 TEMPLATE_ROI_PAD 像素（不越界），不改规则与阈值。
+# ---------------------------------------------------------------------------
+TEMPLATE_ROI_PAD = 6
+
+
 @dataclass(slots=True)
 class ImageServerSettings:
     """图像服务运行时配置，统一描述缓存 TTL、容量和 worker 数量。"""
@@ -730,6 +739,21 @@ class ImageRuntime:
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         return float(gray.mean())
 
+    @staticmethod
+    def _expand_zero_slack_roi(image: np.ndarray, roi_back: list[int], template: np.ndarray) -> list[int]:
+        """零余量规则：搜索区与模板等大时，四周各扩 TEMPLATE_ROI_PAD 像素（不越界）。"""
+        x, y, w, h = [int(v) for v in roi_back]
+        th, tw = template.shape[0], template.shape[1]
+        if tw > 0 and th > 0 and w == tw and h == th:
+            pad = TEMPLATE_ROI_PAD
+            x0 = max(0, x - pad)
+            y0 = max(0, y - pad)
+            x1 = min(image.shape[1], x + w + pad)
+            y1 = min(image.shape[0], y + h + pad)
+            if x1 > x0 and y1 > y0:
+                return [x0, y0, x1 - x0, y1 - y0]
+        return [x, y, w, h]
+
     def _template_match_image(
         self,
         image: np.ndarray,
@@ -746,7 +770,8 @@ class ImageRuntime:
         `roi_back` 表示在原图上的搜索区域，命中结果会被换算回原图坐标系。
         `mask` 为可选的单通道掩码，非零区域参与匹配、零区域忽略。
         """
-        source = self._crop(image, roi_back)
+        search_roi = self._expand_zero_slack_roi(image, roi_back, template)
+        source = self._crop(image, search_roi)
         if grayscale:
             source = self._to_gray(source)
             template = self._to_gray(template)
@@ -768,8 +793,8 @@ class ImageRuntime:
         matched = max_val > threshold
         if matched:
             roi_front = [
-                int(max_loc[0] + roi_back[0]),
-                int(max_loc[1] + roi_back[1]),
+                int(max_loc[0] + search_roi[0]),
+                int(max_loc[1] + search_roi[1]),
                 int(template.shape[1]),
                 int(template.shape[0]),
             ]
