@@ -18,7 +18,7 @@ class ConfigManual:
         > CollectiveMissions > AutoStory > ExplorationFight > BorrowShikigami > CustomTask > MultiAccount
         > Pets > TalismanPass > Delegation > Hyakkiyakou
         > Secret > WeeklyTrifles > MysteryShop > Duel > DraftDuel > Chess
-        > TrueOrochi > RichMan
+        > TrueOrochi > RichMan > WeeklyShop
         > MetaDemon > MetaDemonTicket > FrogBoss > FloatParade > Quiz > KittyShop > DyeTrials > MemoryScrolls > GuguArtStudio
         """
 

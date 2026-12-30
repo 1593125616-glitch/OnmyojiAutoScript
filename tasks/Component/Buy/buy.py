@@ -170,6 +170,34 @@ class Buy(BaseTask, BuyAssets):
                 buy_more_mx_click -= 1
                 continue
 
+    def buy_lottery_box(self, start_click: Union[RuleImage, RuleOcr, RuleClick],
+                        check_image: RuleImage, check_image2: RuleImage = None):
+        """
+        购买同心奖箱一类的物品（移植自电脑版）
+        :param start_click: 开始点击
+        :param check_image: 购买确认以后的图片
+        :param check_image2: 备选确认图片
+        :return:
+        """
+        while 1:
+            self.screenshot()
+
+            if self.appear(check_image):
+                break
+            if check_image2:
+                if self.appear(check_image2):
+                    break
+            if isinstance(start_click, RuleImage):
+                if self.appear_then_click(start_click, interval=1):
+                    continue
+            elif isinstance(start_click, RuleOcr):
+                if self.ocr_appear_click(start_click, interval=1):
+                    continue
+            elif isinstance(start_click, RuleClick):
+                if self.click(start_click, interval=1):
+                    continue
+        self.ui_click_until_disappear(check_image, interval=2)
+
     def buy_check_money(self, target: RuleOcr, minimum: int):
         """
         检查钱是否足够

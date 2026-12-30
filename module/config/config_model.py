@@ -85,6 +85,7 @@ from tasks.MemoryScrolls.config import MemoryScrolls
 # 每周任务---------------------------------------------------------------------------------------------------------------
 from tasks.TrueOrochi.config import TrueOrochi
 from tasks.RichMan.config import RichMan
+from tasks.WeeklyShop.config import WeeklyShop
 from tasks.Secret.config import Secret
 from tasks.WeeklyTrifles.config import WeeklyTrifles
 from tasks.MysteryShop.config import MysteryShop
@@ -153,6 +154,7 @@ class ConfigModel(ConfigBase):
     # 这些是每周任务
     true_orochi: TrueOrochi = Field(default_factory=TrueOrochi)
     rich_man: RichMan = Field(default_factory=RichMan)
+    weekly_shop: WeeklyShop = Field(default_factory=WeeklyShop)
     secret: Secret = Field(default_factory=Secret)
     weekly_trifles: WeeklyTrifles = Field(default_factory=WeeklyTrifles)
     mystery_shop: MysteryShop = Field(default_factory=MysteryShop)

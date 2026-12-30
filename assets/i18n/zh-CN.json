@@ -808,5 +808,19 @@
   "double_scrolls": "双倍绘卷",
   "enable_daily": "重启后执行每日琐事",
   "enable_greed": "启用贪吃鬼",
-  "enable_maneki": "启用奉纳"
+  "enable_maneki": "启用奉纳",
+  "WeeklyShop": "每周商店",
+  "weekly_shop": "每周商店",
+  "guild_procurement": "寮内采办",
+  "buy_lottery_box": "同心奖箱",
+  "guild_fl": "风铃",
+  "guild_exp": "经验御札",
+  "guild_yuhun": "随机六星御魂",
+  "guild_store": "功勋商店",
+  "check_money": "检查货币是否足够",
+  "WeeklyShop_help": "每周商店：购买功勋商店/神龛/千物宝箱/寄售屋/密卷屋/契灵商店/杂货铺（含电脑版新增的风铃、经验御札、随机六星御魂与寮内采办同心奖箱）",
+  "buy_lottery_box_help": "是否在寮内采办购买同心奖箱",
+  "guild_fl_help": "是否在功勋商店购买风铃",
+  "guild_exp_help": "是否在功勋商店购买经验御札",
+  "guild_yuhun_help": "是否在功勋商店购买随机六星御魂"
 }
