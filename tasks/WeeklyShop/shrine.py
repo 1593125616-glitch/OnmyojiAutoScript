@@ -131,7 +131,7 @@ if __name__ == '__main__':
     t = Shrine(c, d)
 
     # t.shrine_white_four()
-    t.execute_shrine(t.config.model.rich_man.shrine)
+    t.execute_shrine(t.config.model.weekly_shop.shrine)
     # t.screenshot()
     # print(t.appear(t.I_S_BUY_WHITE_FIVE, threshold=0.9))
 
