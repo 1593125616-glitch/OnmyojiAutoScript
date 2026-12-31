@@ -150,6 +150,8 @@ class GeneralBattle(GeneralBuff, GeneralBattleAssets):
     """
     # 准备页快速点击：识别到准备页后先点“准备”，再补做连战计数/日志（道馆可开启以缩短点准备延迟）
     prepare_click_fast: bool = False
+    # 战斗进行中的截图间隔覆盖（None 表示沿用配置的 combat_screenshot_interval；道馆设 0.3 以便更快识别准备页）
+    battle_screenshot_interval: float | None = None
 
     # 退出战斗的确认按钮有两套 UI：新版是「确定」（金色菱形边），旧版是「确认」
     # （红色描边）。两个都要认，否则游戏换皮后另一套界面就退不出去了。
@@ -884,7 +886,10 @@ class GeneralBattle(GeneralBuff, GeneralBattleAssets):
                     if handle is None:
                         action = self._handle_missing_battle_page(context, config, resolved_exit_matcher)
                     else:
-                        self.device.screenshot_interval_set('combat' if page == page_battle else None)
+                        if page == page_battle and self.battle_screenshot_interval is not None:
+                            self.device.screenshot_interval_set(self.battle_screenshot_interval)
+                        else:
+                            self.device.screenshot_interval_set('combat' if page == page_battle else None)
                         action = handle(context, config)
                 resolved = self._resolve_action(action, context)
                 if resolved is not None:

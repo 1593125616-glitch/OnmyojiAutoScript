@@ -38,6 +38,7 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
     dokan_owner_battle: bool = False  # 馆主战标识(会在多个可识别到馆主战的位置进行设置)
     welfare_active: bool = False  # 当前是否按福利寮流程运行（找不到福利寮回退普通道馆后置 False）
     prepare_click_fast = True  # 道馆：识别到准备页后先点“准备”再做连战计数/日志，缩短点准备延迟
+    battle_screenshot_interval = 0.3  # 道馆战斗时单独用 0.3s 截图间隔，更快识别到准备页；其它任务沿用原配置
     first_master_killed: bool = False  # 一阵是否被击败(只有识别到二阵这个标识才会设置为true)
     found_dokan_cnt: int = 0  # 已经寻找道馆的次数
     conf: Dokan = None
