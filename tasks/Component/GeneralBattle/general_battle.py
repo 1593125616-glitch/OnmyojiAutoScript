@@ -148,6 +148,8 @@ class GeneralBattle(GeneralBuff, GeneralBattleAssets):
     """
     使用这个通用的战斗必须要求这个任务的 config 有 general_battle_config。
     """
+    # 准备页快速点击：识别到准备页后先点“准备”，再补做连战计数/日志（道馆可开启以缩短点准备延迟）
+    prepare_click_fast: bool = False
 
     # 退出战斗的确认按钮有两套 UI：新版是「确定」（金色菱形边），旧版是「确认」
     # （红色描边）。两个都要认，否则游戏换皮后另一套界面就退不出去了。
@@ -617,6 +619,8 @@ class GeneralBattle(GeneralBuff, GeneralBattleAssets):
         Returns:
             BattleAction: 当前轮准备页处理后的动作决策。
         """
+        if self.prepare_click_fast:
+            return self._handle_prepare_fast(context, config)
         if context.last_page in {page_battle, page_battle_result, page_reward}:
             if not config.continuous_battle:
                 return BattleAction.EXIT_WIN if context.is_win else BattleAction.EXIT_LOSE
@@ -639,6 +643,41 @@ class GeneralBattle(GeneralBuff, GeneralBattleAssets):
         )
         if self._prepare_click_ready(context, config):
             self.appear_then_click(self.I_PREPARE_HIGHLIGHT, interval=0.8)
+        return BattleAction.CONTINUE
+
+    def _handle_prepare_fast(self, context: BattleContext, config: GeneralBattleConfig) -> BattleAction:
+        """准备页快速路径：先响应当前帧的“准备”按钮，再补做连战计数/日志。
+
+        顺序调整只影响点击延迟，不改变原有行为：
+        1. 两个特殊弹窗仍然最先检测并点击（防止误点）；
+        2. 预设/buff 等只执行一次的行为照常在本轮准备页处理；
+        3. 连战计数、日志、计时器重置挪到点击之后执行。
+        """
+        if self.appear_then_click(self.I_DISABLE_7DAYS_DIFF_SOUL, interval=0.6):
+            return BattleAction.CONTINUE
+        if self.appear_then_click(self.I_CONFIRM_CLOSE_DIFF_SOUL, interval=0.6):
+            return BattleAction.CONTINUE
+
+        pending_continue = context.last_page in {page_battle, page_battle_result, page_reward}
+        if pending_continue:
+            if not config.continuous_battle:
+                return BattleAction.EXIT_WIN if context.is_win else BattleAction.EXIT_LOSE
+            if 0 < config.max_continuous <= context.continuous_count:
+                return BattleAction.EXIT_WIN if context.is_win else BattleAction.EXIT_LOSE
+
+        self._run_battle_behavior_once(
+            behavior_name="preset",
+            action=lambda: self.switch_preset_team(config.preset_enable, config.preset_group, config.preset_team),
+        )
+        self._run_battle_behavior_once(
+            behavior_name="buff",
+            action=lambda: self.check_and_open_buff(context.buff),
+        )
+        if self._prepare_click_ready(context, config):
+            self.appear_then_click(self.I_PREPARE_HIGHLIGHT, interval=0.8)
+
+        if pending_continue:
+            self._handle_continuous_prepare(context, config)
         return BattleAction.CONTINUE
 
     def _handle_in_battle(self, context: BattleContext, config: GeneralBattleConfig) -> BattleAction:

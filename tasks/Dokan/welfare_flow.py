@@ -120,7 +120,12 @@ def _battle(task):
                 team_conf = task.conf.dokan_welfare_battle_conf
                 task.switch_preset_team(team_conf.preset_enable, team_conf.preset_group, team_conf.preset_team)
                 task._welfare_team_switched = True
-            if task.appear_then_click(task.I_PREPARE_HIGHLIGHT, interval=2):
+            # 识别到准备按钮的同一帧直接点击，不再二次匹配；2秒内不重复点
+            now = time.monotonic()
+            if now - getattr(task, '_welfare_prepare_click_at', 0.0) >= 2.0:
+                x, y = task.I_PREPARE_HIGHLIGHT.coord()
+                task.device.click(x, y, control_name=task.I_PREPARE_HIGHLIGHT.name)
+                task._welfare_prepare_click_at = now
                 logger.info('福利寮已尝试点击准备，等待确认战斗开始')
         elif _in_welfare_battle(task):
             first = task.appear(task.I_RYOU_DOKAN_BATTLE_MASTER_FIRST)
