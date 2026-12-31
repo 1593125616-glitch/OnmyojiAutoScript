@@ -21,14 +21,18 @@ page_guild_realm.connect(page_guild_realm_growth, KekkaiUtilizeAssets.O_R_SHIKIG
 page_guild_realm_utilize = Page(KekkaiUtilizeAssets.I_U_ENTER_REALM)
 page_guild_realm_utilize.connect(page_guild_realm_growth, random_click, key="page_guild_realm_utilize->page_guild_realm_growth")
 page_guild_realm_growth.connect(page_guild_realm_utilize, KekkaiUtilizeAssets.I_UTILIZE_ADD, key="page_guild_realm_growth->page_guild_realm_utilize")
-# 好友结界页面
-page_friend_realm = Page(KekkaiUtilizeAssets.O_R_FRIEND_REALM)
+# 好友结界页面（优先级高于 page_guild_realm_growth：好友结界里同样有“式神录”图标）
+page_friend_realm = Page(KekkaiUtilizeAssets.O_R_FRIEND_REALM, priority=60)
 page_friend_realm.connect(page_guild_realm, GlobalGameAssets.I_UI_BACK_YELLOW, key="page_friend_realm->page_guild_realm")
 # 好友寄养页面
+# 好友寄养页面：以“放置式神” / “好友寄养” / 寄养槽位加号为准；
+# 单独的“寄”按钮（I_CHECK_FRIEND_REALM_2）会出现在好友结界主页上，不能用来判定已进入寄养页。
 page_friend_utilize = Page(
     recognizer=any_of(KekkaiUtilizeAssets.I_CHECK_FRIEND_REALM_1,
-                      KekkaiUtilizeAssets.I_CHECK_FRIEND_REALM_2,
-                      KekkaiUtilizeAssets.I_CHECK_FRIEND_REALM_3)
+                      KekkaiUtilizeAssets.I_CHECK_FRIEND_REALM_3,
+                      KekkaiUtilizeAssets.I_U_ADD_1,
+                      KekkaiUtilizeAssets.I_U_ADD_2),
+    priority=65
 )
 page_friend_utilize.connect(page_friend_realm, GlobalGameAssets.I_UI_BACK_BLUE, key="page_friend_utilize->page_friend_realm")
 page_guild_realm_utilize.connect(page_friend_utilize, KekkaiUtilizeAssets.I_U_ENTER_REALM, key="page_guild_realm_utilize->page_friend_utilize")

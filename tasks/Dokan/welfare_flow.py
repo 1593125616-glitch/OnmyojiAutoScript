@@ -235,6 +235,13 @@ def run_welfare(task):
         logger.info('检测到清除福利寮断点开关，已重置福利寮断点进度')
     if task.conf.attack_count_config.daily_attack_count not in (1, 2):
         raise RequestHumanTakeover('福利寮每日场次数配置无效')
+    # 昨天的断点若停留在“地图阶段”（还没选馆/没消耗挑战机会），跨日后直接自动重置，
+    # 避免每天第一次运行都因残留断点报“跨日请核对”而失败、把道馆推到明天。
+    if progress.stage == 'map' and progress.day and progress.day != datetime.now(timezone(timedelta(hours=8))).date().isoformat():
+        logger.warning('福利寮断点停留在昨日地图阶段（未消耗挑战机会），已自动重置')
+        progress.stage = ''
+        progress.day = ''
+        task.config.save()
     if not progress.stage:
         if task.conf.dokan_config.monday_to_thursday and datetime.now().weekday() >= 4:
             task.next_run(skip_today=True)

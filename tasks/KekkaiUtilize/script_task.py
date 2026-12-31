@@ -634,7 +634,7 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
             logger.warning('The best reason is that the swipe is wrong')
             return self._record_utilize_failure('未识别到进入结界按钮')
         try:
-            self.goto_page(page_friend_utilize)
+            self._enter_friend_utilize()
         except (GamePageUnknownError, GameStuckError) as error:
             logger.warning('Appear friend realm failed')
             return self._record_utilize_failure(
@@ -670,6 +670,32 @@ class ScriptTask(GameUi, ReplaceShikigami, KekkaiUtilizeAssets):
         self.utilize_failed_count = 0
         self.utilize_entered_failed_count = 0
         return True
+
+    def _enter_friend_utilize(self) -> None:
+        """点击“进入结界”后推进到好友寄养界面。
+
+        参考 PC 版逻辑：进入好友结界后可能先停在结界主页（出现“寄”按钮），
+        需要先点“寄”/再点“进入结界”，直到出现寄养槽位（加号）或“放置式神”/“好友寄养”标识。
+        """
+        wait_timer = Timer(25)
+        wait_timer.start()
+        while True:
+            self.screenshot()
+            if (self.appear(self.I_U_ADD_1) or self.appear(self.I_U_ADD_2)
+                    or self.appear(self.I_CHECK_FRIEND_REALM_1)
+                    or self.appear(self.I_CHECK_FRIEND_REALM_3)):
+                logger.info('已进入好友寄养界面')
+                return
+            if wait_timer.reached():
+                self.save_image(wait_time=0, push_flag=False, content='进入好友结界超时', image_type='png')
+                raise GameStuckError('进入好友结界超时')
+            if self.appear_then_click(self.I_CHECK_FRIEND_REALM_2, interval=1.5):
+                logger.info('点击“寄”按钮')
+                continue
+            if self.appear_then_click(self.I_U_ENTER_REALM, interval=2.0):
+                logger.info('点击“进入结界”按钮')
+                time.sleep(0.5)
+                continue
 
     def _lazy_card_matches_rule(
         self,
