@@ -61,6 +61,7 @@ from tasks.DemonRetreat.config import DemonRetreat
 from tasks.GuildActivityMonitor.config import GuildActivityMonitor
 
 # 这一部分是活动的配置-----------------------------------------------------------------------------------------------------
+from tasks.ActivityCommon.config import ActivityCommon
 from tasks.ActivityShikigami.config import ActivityShikigami
 from tasks.MartialTournament.config import MartialTournament
 from tasks.MetaDemon.config import MetaDemon
@@ -131,6 +132,7 @@ class ConfigModel(ConfigBase):
     other_world_twilight : OtherWorldTwilight = Field(default_factory=OtherWorldTwilight)
 
     # 这些是活动的
+    activity_common: ActivityCommon = Field(default_factory=ActivityCommon)
     activity_shikigami: ActivityShikigami = Field(default_factory=ActivityShikigami)
     martial_tournament: MartialTournament = Field(default_factory=MartialTournament)
     meta_demon: MetaDemon = Field(default_factory=MetaDemon)
