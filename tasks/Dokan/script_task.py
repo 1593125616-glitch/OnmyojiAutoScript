@@ -36,6 +36,7 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
     switch_member_soul_done: bool = False
     switch_owner_soul_done: bool = False
     dokan_owner_battle: bool = False  # 馆主战标识(会在多个可识别到馆主战的位置进行设置)
+    welfare_active: bool = False  # 当前是否按福利寮流程运行（找不到福利寮回退普通道馆后置 False）
     first_master_killed: bool = False  # 一阵是否被击败(只有识别到二阵这个标识才会设置为true)
     found_dokan_cnt: int = 0  # 已经寻找道馆的次数
     conf: Dokan = None
@@ -111,10 +112,22 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
     def run(self):
         self.before_run()
         self.conf = self.config.model.dokan
-        if self.conf.dokan_config.welfare_guild:
-            from tasks.Dokan.welfare_flow import run_welfare
-            run_welfare(self)
-            raise TaskEnd
+        self.welfare_active = bool(self.conf.dokan_config.welfare_guild)
+        if self.welfare_active:
+            from tasks.Dokan.welfare_flow import run_welfare, WelfareDokanNotFound
+            try:
+                run_welfare(self)
+            except WelfareDokanNotFound as error:
+                self._reset_welfare_progress()
+                if not self.conf.dokan_config.welfare_fallback_normal:
+                    logger.warning(f'{error}，按配置不切换普通道馆，本次结束')
+                    self.goto_page(pages.page_main)
+                    self.next_run(skip_today=False, is_dokan_activated=False)
+                    raise TaskEnd
+                logger.warning(f'{error}，改为按普通道馆流程寻找普通道馆')
+                self.welfare_active = False
+            else:
+                raise TaskEnd
         if self.conf.dokan_config.monday_to_thursday and datetime.now().weekday() >= 4:
             logger.warning("weekend, exit")
             self.next_run(True)
@@ -233,7 +246,7 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
         if self.appear(self.I_RYOU_DOKAN_TODAY_ATTACK_COUNT) or self.appear(self.I_RYOU_DOKAN_REMAIN_ATTACK_COUNT_DONE):
             logger.info("Dokan challenge finished, exit Dokan")
             remaining = self.update_remain_attack_count()  # 更新配置
-            if self.conf.dokan_config.welfare_guild and remaining not in (0, 1, 2):
+            if self.welfare_active and remaining not in (0, 1, 2):
                 from module.exception import RequestHumanTakeover
                 raise RequestHumanTakeover('无法确认道馆结束后的剩余挑战次数')
             raise DokanFinishedError
@@ -280,7 +293,7 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
         self.run_dokan_battle(self.conf.dokan_member_battle_conf, battle_key='dokan_member')
 
     def run_dokan_battle(self, config, battle_key):
-        if self.conf.dokan_config.welfare_guild:
+        if self.welfare_active:
             from tasks.Dokan.welfare_flow import _battle
             _battle(self)
         else:
@@ -330,7 +343,7 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
             self.screenshot()
             bounty_list = self.find_all_element(self.I_RIGHTPAD_POINT_BOUNTY, (0, 0, 0, 50))
             logger.info(f'find elements list:{bounty_list}')
-            welfare_mode = self.conf.dokan_config.welfare_guild
+            welfare_mode = self.welfare_active
             welfare_icon_rows = self.get_welfare_icon_rows() if welfare_mode else []
             if welfare_mode:
                 logger.info(f'welfare icon rows fixed: {welfare_icon_rows}')
@@ -388,6 +401,8 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
                 item_score = bounty / p_num
                 if welfare_mode:
                     min_welfare_people = self.config.dokan.dokan_config.welfare_min_people_num
+                    if min_welfare_people > 0 and num_fresh >= self.config.dokan.dokan_config.welfare_fresh_num_less_people:
+                        min_welfare_people = max(min_welfare_people - num_fresh, 110)
                     if p_num < min_welfare_people:
                         logger.info(f"welfare dokan people below {min_welfare_people}: {p_num}, idx={idx}")
                         continue
@@ -448,7 +463,10 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
             return False
 
         max_swipes_per_refresh = 15
-        while num_fresh < self.config.dokan.dokan_config.find_dokan_refresh_count:
+        max_refresh = (self.config.dokan.dokan_config.welfare_refresh_count
+                       if self.welfare_active
+                       else self.config.dokan.dokan_config.find_dokan_refresh_count)
+        while num_fresh < max_refresh:
             sleep(3)
             for swipe_idx in range(max_swipes_per_refresh + 1):
                 if find_challengeable():
@@ -796,7 +814,7 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
     def switch_soul_in_dokan(self, switch_type: str = None):
         if switch_type is None:
             return
-        if self.conf.dokan_config.welfare_guild:
+        if self.welfare_active:
             if not self.switch_member_soul_done:
                 from tasks.Dokan.welfare_preset import select_welfare_preset
                 select_welfare_preset(self)
@@ -836,6 +854,19 @@ class ScriptTask(GameUi, SwitchSoul, GeneralBattle, DokanAssets):
         else:
             logger.info('Skip switch soul')
         setattr(self, f'switch_{switch_type}_soul_done', True)
+
+    def _reset_welfare_progress(self):
+        """清空福利寮断点，回退普通道馆或本次结束时调用。"""
+        progress = self.conf.welfare_progress
+        progress.stage = ''
+        progress.serial = ''
+        progress.character = ''
+        progress.login_character = ''
+        progress.day = ''
+        progress.baseline = -1
+        progress.wait_seconds = 0
+        progress.closed_at = ''
+        self.config.save()
 
     def next_run(self, skip_today=False, is_dokan_activated=False):
         """

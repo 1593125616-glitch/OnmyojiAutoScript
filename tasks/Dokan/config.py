@@ -142,6 +142,12 @@ class DokanConfig(BaseModel):
     welfare_guild: bool = Field(default=False, title='福利寮', description='welfare_guild_help')
     # 福利寮最小防守人数限制（0表示不限制）
     welfare_min_people_num: int = Field(default=130, ge=0, title='福利寮最小人数', description='welfare_min_people_num_help')
+    # 福利寮单独设置刷新次数（与普通道馆的 find_dokan_refresh_count 分开）
+    welfare_refresh_count: int = Field(default=5, ge=1, le=50, title='福利寮刷新次数', description='welfare_refresh_count_help')
+    # 刷新多少次后开始降低福利寮人数要求（与电脑端 fresh_num_less_people 一致）
+    welfare_fresh_num_less_people: int = Field(default=20, ge=0, title='福利寮刷新后降低人数要求', description='welfare_fresh_num_less_people_help')
+    # 福利寮刷新次数内没找到时，是否回退按普通道馆流程寻找普通道馆（与电脑端一致）
+    welfare_fallback_normal: bool = Field(default=True, title='福利寮找不到时刷普通寮', description='welfare_fallback_normal_help')
     # 一键清除福利寮断点（触发后自动复位）
     reset_welfare_progress: bool = Field(default=False, title='清除福利寮断点', description='reset_welfare_progress_help')
 

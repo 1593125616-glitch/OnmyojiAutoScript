@@ -16,6 +16,10 @@ from tasks.Dokan.welfare_preset import validate_welfare_preset
 from tasks.Dokan.welfare_wait import close_for_welfare, wait_for_welfare
 
 
+class WelfareDokanNotFound(Exception):
+    """福利寮刷新次数内没有找到符合条件的福利寮，交由外层回退普通道馆。"""
+
+
 def _role(task, expected=None):
     # Exclude the progress bar and the nameplate decoration on the right.
     rule = RuleOcr(roi=(128, 28, 140, 28), area=(128, 28, 140, 28),
@@ -87,7 +91,7 @@ def _select(task):
             raise
         if not dokan_found:
             _save(task, 'map')
-            raise DokanNotStartedError
+            raise WelfareDokanNotFound('福利寮刷新次数用完仍未找到符合条件的福利寮')
     progress.wait_seconds = 480
     progress.closed_at = ''
     task.switch_member_soul_done = False
