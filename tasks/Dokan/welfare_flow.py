@@ -111,6 +111,11 @@ def _battle(task):
             if not _has_welfare_marker(task):
                 raise RequestHumanTakeover('准备界面不是可确认的道馆战斗')
             stable = 0
+            # 福利寮独立阵容：准备界面切换一次队伍预设（与普通道馆的成员/馆主配置互不影响）
+            if not getattr(task, '_welfare_team_switched', False):
+                team_conf = task.conf.dokan_welfare_battle_conf
+                task.switch_preset_team(team_conf.preset_enable, team_conf.preset_group, team_conf.preset_team)
+                task._welfare_team_switched = True
             if task.appear_then_click(task.I_PREPARE_HIGHLIGHT, interval=2):
                 logger.info('福利寮已尝试点击准备，等待确认战斗开始')
         elif _in_welfare_battle(task):
@@ -246,7 +251,7 @@ def run_welfare(task):
         if task.conf.dokan_config.monday_to_thursday and datetime.now().weekday() >= 4:
             task.next_run(skip_today=True)
             return
-        validate_welfare_preset(task.conf.dokan_member_switch_soul)
+        validate_welfare_preset(task.conf.dokan_welfare_switch_soul)
         task.screenshot()
         if task.detect_page_in(pages.page_battle, pages.page_battle_prepare, include_global=False):
             raise RequestHumanTakeover('当前已有战斗且无福利寮断点，请先核对现场')

@@ -58,16 +58,16 @@ def _is_preset_toast(text: str) -> bool:
 def validate_welfare_preset(setting):
     if setting.enable_switch_by_name:
         if not setting.group_name.strip() or not setting.team_name.strip():
-            raise RequestHumanTakeover('已开启按名称切换御魂，请在道馆馆员御魂配置中填写分组名与队伍名')
+            raise RequestHumanTakeover('已开启按名称切换御魂，请在福利寮切换御魂配置中填写分组名与队伍名')
         return
     if setting.enable:
         target = str(setting.switch_group_team or '').strip()
         if not target or target == '-1,-1' or ',' not in target:
-            raise RequestHumanTakeover('已开启切换御魂，请在道馆馆员御魂配置中填写有效的分组与队伍序号')
+            raise RequestHumanTakeover('已开启切换御魂，请在福利寮切换御魂配置中填写有效的分组与队伍序号')
 
 
 def select_welfare_preset(task):
-    setting = task.config.dokan.dokan_member_switch_soul
+    setting = task.config.dokan.dokan_welfare_switch_soul
     validate_welfare_preset(setting)
     if not setting.enable_switch_by_name:
         if setting.enable:

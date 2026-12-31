@@ -172,8 +172,11 @@ class Dokan(ConfigBase):
     dokan_config: DokanConfig = Field(default_factory=DokanConfig)
     dokan_member_battle_conf: DokanBattleConfig = Field(default_factory=DokanBattleConfig)
     dokan_owner_battle_conf: DokanBattleConfig = Field(default_factory=DokanBattleConfig)
+    # 福利寮模式单独使用的阵容（队伍预设）与御魂配置，普通道馆仍用上面的成员/馆主配置
+    dokan_welfare_battle_conf: DokanBattleConfig = Field(default_factory=DokanBattleConfig)
     dokan_member_switch_soul: SwitchSoulConfig = Field(default_factory=SwitchSoulConfig)
     dokan_owner_switch_soul: SwitchSoulConfig = Field(default_factory=SwitchSoulConfig)
+    dokan_welfare_switch_soul: SwitchSoulConfig = Field(default_factory=SwitchSoulConfig)
     attack_count_config: AttackAccountConfig = Field(default_factory=AttackAccountConfig)
     welfare_progress: WelfareProgress = Field(default_factory=WelfareProgress)
 
