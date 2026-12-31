@@ -71,7 +71,8 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
         goto_challenge_folder = f"./tasks/ActivityCommon/{battle_active_type}"
 
         # 加载进入挑战界面图片列表
-        goto_challenge_templates = self._load_image_template(goto_challenge_folder, threshold=0.84)
+        # 入口模板用 0.9 阈值，避免庭院等界面的相似小图（如 刷新）误点
+        goto_challenge_templates = self._load_image_template(goto_challenge_folder, threshold=0.9)
         # 加载挑战图片列表
         challenge_templates = self._load_image_template(
             self.challenge_folder, roi_front=(1100, 540, 170, 170), roi_back=(819, 471, 457, 244))
