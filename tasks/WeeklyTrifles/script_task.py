@@ -1,6 +1,7 @@
 # This Python file uses the following encoding: utf-8
 # @author runhey
 # github https://github.com/runhey
+import re
 import time
 from time import sleep
 
@@ -112,6 +113,108 @@ class ScriptTask(GameUi, WeeklyTriflesAssets):
         logger.warning('No share reward after returning from WeChat')
         return False
 
+    def _virtual_display_id(self):
+        """读取 OASA 虚拟屏的逻辑 displayId。"""
+        try:
+            output = self.device.adb_shell(['dumpsys', 'display'])
+        except Exception as error:
+            logger.warning(f'读取虚拟屏 displayId 失败: {error}')
+            return None
+        match = re.search(r"type=VIRTUAL[^}]*displayId=(\d+)", output)
+        return int(match.group(1)) if match else None
+
+    def _top_activity_on_display(self, display_id: int) -> str:
+        try:
+            output = self.device.adb_shell(['dumpsys', 'activity', 'activities'])
+        except Exception as error:
+            logger.warning(f'读取前台页面失败: {error}')
+            return ''
+        marker = f'Display #{display_id} '
+        index = output.find(marker)
+        if index < 0:
+            return ''
+        section = output[index:]
+        next_index = section.find('\nDisplay #', 1)
+        if next_index > 0:
+            section = section[:next_index]
+        match = re.search(r'topResumedActivity=ActivityRecord\{[^}]*?\s([A-Za-z0-9_.]+/[A-Za-z0-9_.$]+)', section)
+        return match.group(1) if match else ''
+
+    def _display_tap(self, display_id: int, x: int, y: int) -> bool:
+        """在虚拟屏上注入点击（游戏不在前台时，桥接触控会被拒绝，这里走 cmd input）。"""
+        try:
+            self.device.adb_shell(['cmd', 'input', '-d', str(display_id), 'tap', str(int(x)), str(int(y))])
+            return True
+        except Exception as error:
+            logger.warning(f'虚拟屏点击失败: {error}')
+            return False
+
+    def _wait_game_foreground(self, timeout: float = 12) -> bool:
+        timer = Timer(timeout)
+        timer.start()
+        while not timer.reached():
+            if self.device.app_is_running():
+                return True
+            sleep(0.3)
+        return False
+
+    def _share_moments_and_cancel(self) -> bool:
+        """手机端朋友圈分享：等微信发表页 → 取消 → 不保留 → 等游戏回前台领奖。"""
+        display_id = self._virtual_display_id()
+        if display_id is None:
+            logger.warning('未找到虚拟屏 displayId，无法操作微信界面')
+            return False
+        # 等待微信被拉起（游戏不再处于前台）
+        timer = Timer(8)
+        timer.start()
+        left_game = False
+        while not timer.reached():
+            if not self.device.app_is_running():
+                left_game = True
+                break
+            sleep(0.3)
+        if not left_game:
+            logger.warning('点击朋友圈后未检测到微信被拉起')
+            return False
+        # 等待微信朋友圈发表页
+        timer = Timer(12)
+        timer.start()
+        editor = False
+        while not timer.reached():
+            if 'SnsUploadUI' in self._top_activity_on_display(display_id):
+                editor = True
+                break
+            sleep(0.5)
+        if not editor:
+            logger.warning('微信朋友圈发表页未出现')
+            return False
+        sleep(0.8)
+        # 左上角“取消”
+        self._display_tap(display_id, 85, 72)
+        logger.info('点击微信取消')
+        sleep(1.2)
+        # 弹窗“不保留”
+        self._display_tap(display_id, 400, 488)
+        logger.info('点击不保留')
+        if not self._wait_game_foreground(12):
+            logger.warning('取消分享后游戏未回到前台')
+            self._bring_game_back()
+            return False
+        sleep(1.5)
+        # 游戏收到分享成功回调后可能弹出奖励
+        timer = Timer(5)
+        timer.start()
+        while not timer.reached():
+            try:
+                self.screenshot()
+            except Exception:
+                break
+            if self.ui_reward_appear_click():
+                logger.info('Get reward')
+                break
+            sleep(0.3)
+        return True
+
     def click_share(self, wechat) -> bool:
         """
         点击分享
@@ -201,7 +304,15 @@ class ScriptTask(GameUi, WeeklyTriflesAssets):
         """
         logger.hr('Share collect')
         self.goto_page(page_shikigami_share)
-        # 点击分享：手机端会直接拉起微信（不再显示游戏内二维码），需要切回游戏再领奖
+        # 手机端优先走朋友圈：点朋友圈→微信发表页取消→不保留，游戏收到成功回调才会发奖励
+        self.screenshot()
+        if self.appear(self.I_WT_COLLECT_MOMENTS):
+            logger.info('点击朋友圈分享')
+            self.appear_then_click(self.I_WT_COLLECT_MOMENTS, interval=1.2)
+            if self._share_moments_and_cancel():
+                self.goto_page(page_main)
+                return
+        # 电脑/模拟器端：游戏内二维码分享；或手机端朋友圈流程失败时的兜底
         result = self._share_click_until(
             self.I_WT_COLLECT_WECHAT, self.I_WT_COLLECT_QR_CODE, timeout=8
         )
