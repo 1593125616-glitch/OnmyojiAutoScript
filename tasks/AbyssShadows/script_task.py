@@ -21,6 +21,7 @@ from tasks.Component.GeneralBattle.general_battle import GeneralBattle
 from tasks.Component.SwitchSoul.switch_soul import SwitchSoul
 from tasks.GameUi.game_ui import GameUi
 from tasks.GameUi.page import page_main
+from tasks.GlobalGame.assets import GlobalGameAssets
 
 # 单个首领/副将/精英 一次无法完成目标（一般是一次没打掉） 的情况下，最大战斗次数
 MAX_BATTLE_COUNT = 2
@@ -416,9 +417,25 @@ class ScriptTask(GeneralBattle, GameUi, SwitchSoul, AbyssShadowsAssets):
             case AbyssShadowsDifficulty.EXTREME:
                 difficulty_btn = self.I_DIFFICULTY_EXTREME
         self.ui_click_until_disappear(difficulty_btn, interval=2)
-        # 开始
-        self.ui_click(self.I_BTN_START, stop=self.I_START_ENSURE, interval=2)
-        self.ui_click_until_disappear(self.I_START_ENSURE, interval=2)
+        # 开始：点击“开启”后弹出确认框，当前版本的确定按钮是通用 UI_UI_NEW_CONFIRM，
+        # 旧版为 I_START_ENSURE；两种都识别，避免识别不到确认框时反复点“开启”直到卡死。
+        confirm_btn = None
+        click_times = 0
+        while True:
+            self.screenshot()
+            if self.appear(GlobalGameAssets.I_UI_NEW_CONFIRM):
+                confirm_btn = GlobalGameAssets.I_UI_NEW_CONFIRM
+                break
+            if self.appear(self.I_START_ENSURE):
+                confirm_btn = self.I_START_ENSURE
+                break
+            if click_times >= 3:
+                logger.warning("点击开启后未出现确认框，可能狭间已开启或界面变化，跳过开启")
+                return
+            if self.appear_then_click(self.I_BTN_START, interval=2):
+                click_times += 1
+                continue
+        self.ui_click_until_disappear(confirm_btn, interval=2, timeout=15, max_clicks=5)
 
     def process(self):
         while True:
