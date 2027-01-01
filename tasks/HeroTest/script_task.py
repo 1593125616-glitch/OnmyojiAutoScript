@@ -2,6 +2,7 @@
 # @author runhey
 # github https://github.com/runhey
 from datetime import datetime, timedelta, time
+from time import sleep
 import random  # type: ignore
 from module.atom.image import RuleImage
 from tasks.Component.GeneralBattle.config_general_battle import GeneralBattleConfig
@@ -15,6 +16,7 @@ from tasks.Component.SwitchSoul.switch_soul import SwitchSoul
 
 from module.logger import logger
 from module.exception import TaskEnd
+from module.base.timer import Timer
 from module.atom.ocr import RuleOcr
 from tasks.HeroTest.config import Layer, HeroTest, SkillMode
 from typing import Callable
