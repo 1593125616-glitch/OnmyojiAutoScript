@@ -25,12 +25,21 @@ class ScriptTask(GameUi, WeeklyTriflesAssets):
 
     def run(self):
         con = self.config.weekly_trifles.trifles
-        if con.share_collect:
-            self._share_collect()
-        if con.share_area_boss:
-            self._share_area_boss()
-        if con.share_secret:
-            self._share_secret()
+        steps = (
+            (con.share_collect, '图鉴分享', self._share_collect),
+            (con.share_area_boss, '地鬼分享', self._share_area_boss),
+            (con.share_secret, '秘闻分享', self._share_secret),
+        )
+        for enabled, name, func in steps:
+            if not enabled:
+                continue
+            try:
+                func()
+            except Exception as error:
+                # 分享只是每周琐事的一部分，任何分享异常都不应中断后续任务
+                logger.warning(f'{name} 失败，跳过: {error}')
+                if not self.device.app_is_running():
+                    self._bring_game_back()
         if con.save_touch_fish:
             self._save_touch_fish()
         if con.broken_amulet:
@@ -39,20 +48,82 @@ class ScriptTask(GameUi, WeeklyTriflesAssets):
         self.set_next_run(task='WeeklyTrifles', success=True, finish=True)
         raise TaskEnd('WeeklyTrifles')
 
+    def _bring_game_back(self, timeout: float = 20) -> bool:
+        """把被分享拉起的微信切走，让游戏重新回到虚拟屏前台。"""
+        try:
+            self.device.app_start()
+        except Exception as error:
+            logger.warning(f'切回游戏失败: {error}')
+        timer = Timer(timeout)
+        timer.start()
+        while not timer.reached():
+            if self.device.app_is_running():
+                logger.info('已切回游戏')
+                return True
+            sleep(0.5)
+        logger.warning('切回游戏超时')
+        return False
+
+    def _share_click_until(self, click_rule, qr_rule, timeout: float = 10.0) -> str:
+        """点击分享入口并等待结果：qr 游戏内二维码 / external 微信被拉起 / reward / timeout。"""
+        timer = Timer(timeout)
+        timer.start()
+        while not timer.reached():
+            if not self.device.app_is_running():
+                return 'external'
+            try:
+                self.screenshot()
+            except Exception as error:
+                if not self.device.app_is_running():
+                    return 'external'
+                logger.warning(f'分享截图异常，跳过: {error}')
+                return 'timeout'
+            if self.appear(qr_rule):
+                return 'qr'
+            if self.ui_reward_appear_click():
+                return 'reward'
+            if self.appear_then_click(click_rule, interval=1.5):
+                continue
+            sleep(0.2)
+        return 'timeout'
+
+    def _return_from_external_share(self) -> bool:
+        """微信被拉起后切回游戏，并领取分享奖励。"""
+        logger.warning('分享拉起外部微信，切回游戏')
+        if not self._bring_game_back():
+            return False
+        sleep(1)
+        timer = Timer(8)
+        timer.start()
+        while not timer.reached():
+            try:
+                self.screenshot()
+            except Exception as error:
+                if not self.device.app_is_running():
+                    if not self._bring_game_back():
+                        return False
+                    continue
+                logger.warning(f'返回游戏后截图异常: {error}')
+                return False
+            if self.ui_reward_appear_click():
+                logger.info('Get reward')
+                return True
+            sleep(0.3)
+        logger.warning('No share reward after returning from WeChat')
+        return False
+
     def click_share(self, wechat) -> bool:
         """
         点击分享
         :param wechat:
         :return:
         """
-        # 点击分享
-        # self.ui_click(wechat, self.I_WT_QR_CODE)
-        while 1:
-            self.screenshot()
-            if self.appear(self.I_WT_QR_CODE):
-                break
-            if self.appear_then_click(wechat, interval=2.5):
-                continue
+        result = self._share_click_until(wechat, self.I_WT_QR_CODE, timeout=10)
+        if result == 'external':
+            return self._return_from_external_share()
+        if result != 'qr':
+            logger.warning('Share QR not appear, maybe already shared')
+            return False
         logger.info('Click share')
         get_timer = Timer(7)
         get_timer.start()
@@ -130,11 +201,15 @@ class ScriptTask(GameUi, WeeklyTriflesAssets):
         """
         logger.hr('Share collect')
         self.goto_page(page_shikigami_share)
-        # 点击分享
-        appeared = self.ui_click_until_appear_or_timeout(
-            self.I_WT_COLLECT_WECHAT, self.I_WT_COLLECT_QR_CODE, 1.2, 5
+        # 点击分享：手机端会直接拉起微信（不再显示游戏内二维码），需要切回游戏再领奖
+        result = self._share_click_until(
+            self.I_WT_COLLECT_WECHAT, self.I_WT_COLLECT_QR_CODE, timeout=8
         )
-        if not appeared:
+        if result == 'external':
+            self._return_from_external_share()
+            self.goto_page(page_main)
+            return
+        if result != 'qr':
             logger.info('Not appear qr code, maybe already shared, skip')
             self.goto_page(page_main)
             return
