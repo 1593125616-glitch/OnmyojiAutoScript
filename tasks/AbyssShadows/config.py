@@ -271,7 +271,7 @@ class ProcessManage(ConfigBase):
     # 之间用-分隔，不同怪物用;分隔
     # 未实现-->小蛇使用E,-后面表示打几只,例如E-2表示打两只小蛇
     # 例如 A-1;B-2;C-3...
-    attack_order: str = Field(default='A-1;B-1;B;A-2;A-3;A-4;A-5;A-6', description='A,B,C,D分别表示四个区域。123456表示区域内6个怪物\n从上到下从左到右的顺序,用-分隔.不同怪物用;分隔')
+    attack_order: str = Field(default='A;B', description='攻击顺序：A=神龙暗域，B=孔雀暗域，C=白藏主暗域，D=黑豹暗域。写 A 表示该区域按 精英1→精英2→精英3→副将1→副将2→首领（小到大）打；也可写 A-4;A-5 等精确指定，1=首领、2/3=副将、4/5/6=精英。多个区域或怪物用 ; 分隔，例如 A;B;C;D')
     # 标记主怪
     # EnemyType,  多个用;分隔
     mark_main: MarkMainConfig = Field(default=MarkMainConfig.BOSS_ONLY, description='BOSS首领,GENERAL副将,ELITE精英')
