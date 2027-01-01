@@ -15,10 +15,16 @@ from tasks.Component.SwitchSoul.switch_soul import SwitchSoul
 
 from module.logger import logger
 from module.exception import TaskEnd
+from module.atom.ocr import RuleOcr
 from tasks.HeroTest.config import Layer, HeroTest, SkillMode
 from typing import Callable
 
 import tasks.GameUi.page as pages
+
+
+# 兵藏秘境弹窗按钮 OCR 兜底（模板失效时仍能点到）
+O_BCMJ_START_CONFIRM = RuleOcr(roi=(600, 380, 300, 120), area=(600, 380, 300, 120), mode="FULL", method="Default", keyword="确认挑战", name="herotest_start_confirm")
+O_BCMJ_RESET_CONFIRM = RuleOcr(roi=(600, 380, 300, 120), area=(600, 380, 300, 120), mode="FULL", method="Default", keyword="确认重置", name="herotest_reset_confirm")
 
 
 class ScriptTask(GameUi, GeneralBattle, HeroTestAssets, SwitchSoul):
@@ -106,7 +112,11 @@ class ScriptTask(GameUi, GeneralBattle, HeroTestAssets, SwitchSoul):
                 break
             if self.appear_then_click(self.I_START_CHALLENGE, interval=1):  # 兵藏秘境确认挑战
                 continue
+            if self.ocr_appear_click(O_BCMJ_START_CONFIRM, interval=1):  # 确认挑战 OCR 兜底
+                continue
             if self.appear_then_click(self.I_BCMJ_RESET_CONFIRM, interval=1):  # 兵藏秘境确认重置
+                continue
+            if self.ocr_appear_click(O_BCMJ_RESET_CONFIRM, interval=1):  # 确认重置 OCR 兜底
                 continue
             if self.appear(self.I_REAL_MONEY, interval=1):  # 这里因为门票不够而不是其他异常所以success默认还是true
                 logger.warning('Ticket is not enough')
