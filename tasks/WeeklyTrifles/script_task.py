@@ -188,15 +188,21 @@ class ScriptTask(GameUi, WeeklyTriflesAssets):
         if not editor:
             logger.warning('微信朋友圈发表页未出现')
             return False
-        sleep(0.8)
-        # 左上角“取消”
-        self._display_tap(display_id, 85, 72)
-        logger.info('点击微信取消')
-        sleep(1.2)
-        # 弹窗“不保留”
-        self._display_tap(display_id, 400, 488)
-        logger.info('点击不保留')
-        if not self._wait_game_foreground(12):
+        # 取消 → 不保留，最多重试 3 次（偶尔第一次点击未生效）
+        for _ in range(3):
+            # 左上角“取消”
+            self._display_tap(display_id, 85, 72)
+            logger.info('点击微信取消')
+            sleep(1.2)
+            # 弹窗“不保留”
+            self._display_tap(display_id, 400, 488)
+            logger.info('点击不保留')
+            if self._wait_game_foreground(6):
+                break
+            if 'SnsUploadUI' not in self._top_activity_on_display(display_id):
+                if self._wait_game_foreground(4):
+                    break
+        else:
             logger.warning('取消分享后游戏未回到前台')
             self._bring_game_back()
             return False
