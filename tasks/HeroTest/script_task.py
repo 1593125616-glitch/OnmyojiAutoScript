@@ -114,8 +114,8 @@ class ScriptTask(GameUi, GeneralBattle, HeroTestAssets, SwitchSoul):
                 return True
             if self.appear(self.I_START_CHALLENGE, interval=0.5) or \
                     self.appear(self.I_BCMJ_RESET_CONFIRM, interval=0.5) or \
-                    self.appear(self.O_BCMJ_START_CONFIRM, interval=0.5) or \
-                    self.appear(self.O_BCMJ_RESET_CONFIRM, interval=0.5):
+                    self.appear(O_BCMJ_START_CONFIRM, interval=0.5) or \
+                    self.appear(O_BCMJ_RESET_CONFIRM, interval=0.5):
                 return True
             sleep(0.2)
         return False
