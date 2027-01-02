@@ -17,6 +17,7 @@ class ActiveType(str, Enum):
     gua = '呱呱画室'
     guabattle = '青蛙瓷器挑战'
     battle3 = 'A-超鬼王'
+    explore = 'A-探索'
 
 
 class ModeType(str, Enum):
