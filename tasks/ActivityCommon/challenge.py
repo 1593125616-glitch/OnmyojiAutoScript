@@ -32,7 +32,9 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
     challenge_folder = "./tasks/ActivityCommon/挑战"
     temp_folder = "./tasks/ActivityCommon/临时"
     temp_challenge_templates = []
+    _challenge_templates = []
     active_type = ActiveType.battle
+    explore_upgrade_cooldown = 0.0
 
     def _load_image_template(self, image_folder, threshold=0.8,
                              roi_front=(0, 0, 1280, 720), roi_back=(0, 0, 1280, 720)):
@@ -76,6 +78,7 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
         # 加载挑战图片列表
         challenge_templates = self._load_image_template(
             self.challenge_folder, roi_front=(1100, 540, 170, 170), roi_back=(819, 471, 457, 244))
+        self._challenge_templates = challenge_templates
         self.temp_challenge_templates = self._load_image_template(self.temp_folder, threshold=0.8)
 
         logger.hr(f"开始 {battle_active_type} 任务", 2)
@@ -164,11 +167,92 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
             if config.check_battle_config.enable:
                 if self.check_battle(config):
                     break
+            # 绮想之夜：先处理评审成功遮罩，再检查“提升”是否点亮（评审挑战）
+            if self.active_type == ActiveType.explore:
+                if self.explore_close_review():
+                    continue
+                if self.explore_try_upgrade(general_battle_config):
+                    continue
             # 进入战斗
             if not self.enter_battle():
                 break
             # 开始战斗
             self.run_general_battle(general_battle_config)
+
+    def explore_close_review(self) -> bool:
+        """绮想之夜：出现“评审成功”遮罩时点击空白处关闭。"""
+        self.screenshot()
+        if not self.appear(self.I_EXPLORE_REVIEW_WIN):
+            return False
+        logger.info("评审成功，点击空白处关闭")
+        for _ in range(5):
+            self.screenshot()
+            if not self.appear(self.I_EXPLORE_REVIEW_WIN):
+                logger.info("评审成功已关闭")
+                sleep(0.5)
+                return True
+            self.device.click(640, 400)
+            sleep(0.8)
+        logger.warning("评审成功遮罩未能关闭")
+        return True
+
+    def _explore_back_to_main(self):
+        """从评审挑战页返回绮想之夜主页（已在主页则不动）。"""
+        self.screenshot()
+        if self.appear(self.fire) or self.appear(self.I_EXPLORE_UPGRADE):
+            return  # 已在绮想之夜主页
+        if self.appear_then_click(GlobalGameAssets.I_UI_BACK_YELLOW, interval=1):
+            sleep(1.2)
+
+    def explore_try_upgrade(self, general_battle_config) -> bool:
+        """绮想之夜：进度条满（“提升”点亮）时点提升→评审挑战→战斗→关闭评审成功。"""
+        if self.active_type != ActiveType.explore:
+            return False
+        if time.time() < self.explore_upgrade_cooldown:
+            return False
+        self.screenshot()
+        if not self.appear(self.I_EXPLORE_UPGRADE):
+            return False
+        logger.hr("进度条已满，点击提升进入评审挑战", 2)
+        self.click(self.I_EXPLORE_UPGRADE, interval=0.5)
+        # 等待评审挑战页出现“挑战”按钮
+        timer = Timer(8)
+        timer.start()
+        target = None
+        while not timer.reached():
+            self.screenshot()
+            for template in self._challenge_templates:
+                if template.match(self.device.image):
+                    target = template
+                    break
+            if target is not None:
+                break
+            sleep(0.3)
+        if target is None:
+            logger.warning("未找到评审挑战按钮（可能进度条未满），退出评审页")
+            self.explore_upgrade_cooldown = time.time() + 300
+            self._explore_back_to_main()
+            return False
+        logger.info("点击评审挑战按钮")
+        self.appear_then_click(target, interval=0.5)
+        # 等待进入战斗
+        timer = Timer(12)
+        timer.start()
+        entered = False
+        while not timer.reached():
+            self.screenshot()
+            if self.is_in_battle(False):
+                entered = True
+                break
+            sleep(0.2)
+        if not entered:
+            logger.warning("评审挑战未能进入战斗，返回")
+            self.explore_upgrade_cooldown = time.time() + 300
+            self._explore_back_to_main()
+            return True
+        self.run_general_battle(general_battle_config)
+        self.explore_close_review()
+        return True
 
     def check_battle(self, config):
         """OCR 检测门票/战斗次数是否达到限制。"""

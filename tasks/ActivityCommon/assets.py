@@ -16,6 +16,10 @@ class ActivityCommonAssets:
 	I_ACTIVE_STORE = RuleImage(roi_front=(959,639,37,31), roi_back=(915,597,115,107), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/active/active_store.png")
 	# 前往活动
 	I_GOTO_ACTIVE = RuleImage(roi_front=(1076,638,135,37), roi_back=(1040,623,213,71), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/active/goto_active.png")
+	# 绮想之夜：进度条满时点亮的“提升”按钮
+	I_EXPLORE_UPGRADE = RuleImage(roi_front=(758,6,62,56), roi_back=(700,0,180,100), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/explore/explore_upgrade.png")
+	# 绮想之夜：评审成功遮罩（点击空白处关闭）
+	I_EXPLORE_REVIEW_WIN = RuleImage(roi_front=(540,180,230,80), roi_back=(300,120,680,260), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/explore/explore_review_win.png")
 
 
 	# Ocr Rule Assets
