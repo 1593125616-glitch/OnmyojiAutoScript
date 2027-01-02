@@ -33,6 +33,7 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
     temp_folder = "./tasks/ActivityCommon/临时"
     temp_challenge_templates = []
     _challenge_templates = []
+    _explore_fire = None
     active_type = ActiveType.battle
 
     def _load_image_template(self, image_folder, threshold=0.8,
@@ -78,6 +79,7 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
         challenge_templates = self._load_image_template(
             self.challenge_folder, roi_front=(1100, 540, 170, 170), roi_back=(819, 471, 457, 244))
         self._challenge_templates = challenge_templates
+        self._explore_fire = next((t for t in challenge_templates if t.name == '战斗'), None)
         self.temp_challenge_templates = self._load_image_template(self.temp_folder, threshold=0.8)
 
         logger.hr(f"开始 {battle_active_type} 任务", 2)
@@ -208,6 +210,8 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
         self.screenshot()
         target = None
         for template in self._challenge_templates:
+            if template.name == '战斗':
+                continue
             if template.match(self.device.image):
                 target = template
                 break
@@ -229,6 +233,8 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
             return True
         self.run_general_battle(general_battle_config)
         self.explore_close_review()
+        if self._explore_fire is not None:
+            self.fire = self._explore_fire
         return True
 
     def explore_quiz_solve(self) -> bool:
@@ -366,6 +372,14 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
                 if target.match(self.device.image):
                     logger.hr("已在挑战界面", 2)
                     self.fire = target
+                    return
+
+            # 绮想之夜：主页右下角按钮可能是“答题”，此时也说明已到绮想之夜页面
+            if self.active_type == ActiveType.explore and self._explore_fire is not None:
+                if self.appear(self.I_EXPLORE_QUIZ_CONFIRM) or self.appear(self.I_EXPLORE_QUIZ_BTN) \
+                        or self.ocr_appear(self.O_EXPLORE_QUIZ_BTN):
+                    logger.hr("已在挑战界面（答题/绮想之夜）", 2)
+                    self.fire = self._explore_fire
                     return
 
             if time.time() - start > 180:
