@@ -16,12 +16,18 @@ class ActivityCommonAssets:
 	I_ACTIVE_STORE = RuleImage(roi_front=(959,639,37,31), roi_back=(915,597,115,107), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/active/active_store.png")
 	# 前往活动
 	I_GOTO_ACTIVE = RuleImage(roi_front=(1076,638,135,37), roi_back=(1040,623,213,71), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/active/goto_active.png")
-	# 绮想之夜：进度条满时点亮的“提升”按钮
-	I_EXPLORE_UPGRADE = RuleImage(roi_front=(758,6,62,56), roi_back=(700,0,180,100), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/explore/explore_upgrade.png")
 	# 绮想之夜：评审成功遮罩（点击空白处关闭）
 	I_EXPLORE_REVIEW_WIN = RuleImage(roi_front=(540,180,230,80), roi_back=(300,120,680,260), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/explore/explore_review_win.png")
+	# 绮想之夜：主页右下角“答题”按钮（模板兜底，OCR 识别不到时用）
+	I_EXPLORE_QUIZ_BTN = RuleImage(roi_front=(1100,560,140,110), roi_back=(1080,540,200,180), threshold=0.75, method="Template matching", file="./tasks/ActivityCommon/explore/explore_quiz_btn.png")
+	# 绮想之夜：趣味问答可选中的选项条（左上角）
+	I_EXPLORE_QUIZ_OPTION = RuleImage(roi_front=(313,276,52,46), roi_back=(280,250,540,320), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/explore/explore_quiz_option.png")
+	# 绮想之夜：趣味问答“确认答案”按钮
+	I_EXPLORE_QUIZ_CONFIRM = RuleImage(roi_front=(440,532,208,52), roi_back=(400,500,320,120), threshold=0.8, method="Template matching", file="./tasks/ActivityCommon/explore/explore_quiz_confirm.png")
 
 
 	# Ocr Rule Assets
 	# 挑战名称（前端填入）
 	O_OCR_ACTIVE_BATTLE = RuleOcr(roi=(81,73,1142,526), area=(81,73,1142,526), mode="FULL", method="Default", keyword="", name="ocr_active_battle")
+	# 绮想之夜：主页右下角“答题”按钮（与“战斗”同位置的菱形按钮）
+	O_EXPLORE_QUIZ_BTN = RuleOcr(roi=(1100,545,180,150), area=(1100,545,180,150), mode="FULL", method="Default", keyword="答", name="explore_quiz_btn")

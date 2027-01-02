@@ -34,7 +34,6 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
     temp_challenge_templates = []
     _challenge_templates = []
     active_type = ActiveType.battle
-    explore_upgrade_cooldown = 0.0
 
     def _load_image_template(self, image_folder, threshold=0.8,
                              roi_front=(0, 0, 1280, 720), roi_back=(0, 0, 1280, 720)):
@@ -111,11 +110,12 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
         """
         logger.info("准备进入战斗")
         click_cnt, max_click = 0, random.randint(4, 6)
+        start_time = time.time()
         while True:
             self.screenshot()
             if self.is_in_battle(False):
                 return True
-            if click_cnt >= max_click:
+            if click_cnt >= max_click or time.time() - start_time > 20:
                 return False
             if self.appear_then_click(self.fire, interval=1):  # 挑战按钮
                 self.device.stuck_record_clear()
@@ -167,11 +167,18 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
             if config.check_battle_config.enable:
                 if self.check_battle(config):
                     break
-            # 绮想之夜：先处理评审成功遮罩，再检查“提升”是否点亮（评审挑战）
+            # 绮想之夜：奖励弹窗→评审成功→趣味问答→评审挑战→答题入口
             if self.active_type == ActiveType.explore:
+                if self.ui_reward_appear_click():
+                    continue
                 if self.explore_close_review():
                     continue
-                if self.explore_try_upgrade(general_battle_config):
+                if self.appear(self.I_EXPLORE_QUIZ_CONFIRM):
+                    self.explore_quiz_solve()
+                    continue
+                if self.explore_try_review(general_battle_config):
+                    continue
+                if self.explore_try_quiz():
                     continue
             # 进入战斗
             if not self.enter_battle():
@@ -196,46 +203,18 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
         logger.warning("评审成功遮罩未能关闭")
         return True
 
-    def _explore_back_to_main(self):
-        """从评审挑战页返回绮想之夜主页（已在主页则不动）。"""
+    def explore_try_review(self, general_battle_config) -> bool:
+        """绮想之夜：进度满后自动进入评审挑战页（有“挑战”按钮），完成评审。"""
         self.screenshot()
-        if self.appear(self.fire) or self.appear(self.I_EXPLORE_UPGRADE):
-            return  # 已在绮想之夜主页
-        if self.appear_then_click(GlobalGameAssets.I_UI_BACK_YELLOW, interval=1):
-            sleep(1.2)
-
-    def explore_try_upgrade(self, general_battle_config) -> bool:
-        """绮想之夜：进度条满（“提升”点亮）时点提升→评审挑战→战斗→关闭评审成功。"""
-        if self.active_type != ActiveType.explore:
-            return False
-        if time.time() < self.explore_upgrade_cooldown:
-            return False
-        self.screenshot()
-        if not self.appear(self.I_EXPLORE_UPGRADE):
-            return False
-        logger.hr("进度条已满，点击提升进入评审挑战", 2)
-        self.click(self.I_EXPLORE_UPGRADE, interval=0.5)
-        # 等待评审挑战页出现“挑战”按钮
-        timer = Timer(8)
-        timer.start()
         target = None
-        while not timer.reached():
-            self.screenshot()
-            for template in self._challenge_templates:
-                if template.match(self.device.image):
-                    target = template
-                    break
-            if target is not None:
+        for template in self._challenge_templates:
+            if template.match(self.device.image):
+                target = template
                 break
-            sleep(0.3)
         if target is None:
-            logger.warning("未找到评审挑战按钮（可能进度条未满），退出评审页")
-            self.explore_upgrade_cooldown = time.time() + 300
-            self._explore_back_to_main()
             return False
-        logger.info("点击评审挑战按钮")
+        logger.hr("进入评审挑战", 2)
         self.appear_then_click(target, interval=0.5)
-        # 等待进入战斗
         timer = Timer(12)
         timer.start()
         entered = False
@@ -246,12 +225,79 @@ class Challenge(GameUi, SwitchSoul, GeneralBattle, ActivityCommonAssets):
                 break
             sleep(0.2)
         if not entered:
-            logger.warning("评审挑战未能进入战斗，返回")
-            self.explore_upgrade_cooldown = time.time() + 300
-            self._explore_back_to_main()
+            logger.warning("评审挑战未能进入战斗")
             return True
         self.run_general_battle(general_battle_config)
         self.explore_close_review()
+        return True
+
+    def explore_quiz_solve(self) -> bool:
+        """绮想之夜 趣味问答：逐一点选项+确认答案（答错变灰后继续下一个），答对后关闭奖励。"""
+        logger.hr("趣味问答", 2)
+        tried = []
+        for _ in range(10):
+            self.screenshot()
+            if self.appear(self.I_UI_REWARD, threshold=0.6):
+                timer = Timer(6)
+                timer.start()
+                while not timer.reached():
+                    self.screenshot()
+                    if not self.appear(self.I_UI_REWARD, threshold=0.6):
+                        break
+                    self.ui_reward_appear_click()
+                    sleep(0.5)
+                logger.info("答题奖励已关闭")
+                return True
+            if not self.appear(self.I_EXPLORE_QUIZ_CONFIRM):
+                sleep(0.5)
+                continue
+            matches = self.I_EXPLORE_QUIZ_OPTION.match_all_any(
+                self.device.image, roi=[300, 250, 500, 300], threshold=0.8, nms_threshold=0.3)
+            target = None
+            for score, x, y, w, h in sorted(matches, key=lambda m: m[2]):
+                if any(abs(y - ty) < 40 for ty in tried):
+                    continue
+                target = (x, y)
+                break
+            if target is None:
+                logger.warning("答题：没有可点的选项了")
+                break
+            x, y = target
+            tried.append(y)
+            logger.info(f"选择第{len(tried)}个选项")
+            self.device.click(x + 60, y + 30)
+            sleep(0.8)
+            self.screenshot()
+            if self.appear(self.I_EXPLORE_QUIZ_CONFIRM):
+                self.click(self.I_EXPLORE_QUIZ_CONFIRM, interval=0.5)
+            sleep(1.5)
+        logger.warning("趣味问答未能完成")
+        return False
+
+    def explore_try_quiz(self) -> bool:
+        """绮想之夜：主页按钮变为“答题”时点击进入趣味问答并完成。"""
+        self.screenshot()
+        if self.appear(self.fire):
+            return False
+        clicked = self.ocr_appear_click(self.O_EXPLORE_QUIZ_BTN, interval=1)
+        if not clicked:
+            clicked = self.appear_then_click(self.I_EXPLORE_QUIZ_BTN, interval=1)
+        if not clicked:
+            return False
+        logger.hr("点击答题，进入趣味问答", 2)
+        timer = Timer(8)
+        timer.start()
+        opened = False
+        while not timer.reached():
+            self.screenshot()
+            if self.appear(self.I_EXPLORE_QUIZ_CONFIRM):
+                opened = True
+                break
+            sleep(0.3)
+        if not opened:
+            logger.warning("未出现趣味问答界面")
+            return False
+        self.explore_quiz_solve()
         return True
 
     def check_battle(self, config):
